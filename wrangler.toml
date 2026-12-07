@@ -1,0 +1,8 @@
+name = "tr-callback-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tr_callback_db"
+database_id = "YOUR_D1_DATABASE_ID_HERE"

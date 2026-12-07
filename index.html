@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TR Cloud Callback</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .box { max-width: 480px; margin: auto; }
+    .card { background: #1e293b; padding: 18px; border-radius: 12px; margin-bottom: 16px; border: 1px solid #334155; }
+    h2 { margin: 0 0 12px; font-size: 18px; color: #38bdf8; }
+    label { display: block; font-size: 12px; margin-bottom: 4px; color: #94a3b8; }
+    input, select { width: 100%; padding: 10px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; box-sizing: border-box; }
+    button { width: 100%; padding: 12px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #334155; }
+    .tag { padding: 2px 6px; border-radius: 4px; font-size: 11px; background: #065f46; color: #6ee7b7; }
+    .tag.no { background: #7f1d1d; color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="card">
+      <h2>TR Cloud Callback প্যানেল</h2>
+      <label>Cloudflare Worker URL</label>
+      <input type="text" id="apiUrl" placeholder="https://tr-callback-api.yourname.workers.dev" />
+      <label>অ্যাডমিন মোবাইল নাম্বার</label>
+      <input type="text" id="adminNumber" placeholder="017XXXXXXXX" />
+      <label>Cloud Gateway API URL (SignalWire / Twilio)</label>
+      <input type="text" id="gwUrl" placeholder="https://api.twilio.com/2010-04-01" />
+      <label>Gateway Account SID / Project ID</label>
+      <input type="text" id="gwSid" placeholder="ACxxxxxxxxxxxxxxxx" />
+      <label>Gateway Auth Token (পরিবর্তন করতে চাইলে দিন)</label>
+      <input type="password" id="gwToken" placeholder="••••••••••••" />
+      <label>সিস্টেম স্ট্যাটাস</label>
+      <select id="isActive">
+        <option value="1">চালু (Active)</option>
+        <option value="0">বন্ধ (Paused)</option>
+      </select>
+      <label>Admin API Secret</label>
+      <input type="password" id="apiSecret" placeholder="tr_secret_key_99" />
+      <button onclick="save()">সেটিংস সেভ করুন</button>
+    </div>
+
+    <div class="card">
+      <h2>কল হিস্ট্রি</h2>
+      <table>
+        <thead><tr><th>কলার</th><th>টার্গেট</th><th>স্ট্যাটাস</th></tr></thead>
+        <tbody id="logs"><tr><td colspan="3">লোড হচ্ছে...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const apiInput = document.getElementById("apiUrl");
+    apiInput.value = localStorage.getItem("tr_cloud_cb") || "";
+
+    async function load() {
+      const base = apiInput.value.trim().replace(/\/$/, "");
+      if (!base) return;
+      localStorage.setItem("tr_cloud_cb", base);
+      const res = await fetch(`${base}/api/dashboard`);
+      const data = await res.json();
+      if (data.settings) {
+        document.getElementById("adminNumber").value = data.settings.admin_number || "";
+        document.getElementById("gwUrl").value = data.settings.gateway_api_url || "";
+        document.getElementById("gwSid").value = data.settings.gateway_account_sid || "";
+        document.getElementById("isActive").value = data.settings.is_active;
+      }
+      document.getElementById("logs").innerHTML = (data.logs || []).map(l => `
+        <tr>
+          <td>${l.caller_number}</td>
+          <td>${l.target_number || "-"}</td>
+          <td><span class="tag ${l.status === 'REJECTED' ? 'no' : ''}">${l.status}</span></td>
+        </tr>
+      `).join("") || "<tr><td colspan='3'>কোনো রেকর্ড নেই</td></tr>";
+    }
+
+    async function save() {
+      const base = apiInput.value.trim().replace(/\/$/, "");
+      if (!base) return alert("Worker URL দিন!");
+      const res = await fetch(`${base}/api/settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          admin_number: document.getElementById("adminNumber").value,
+          gateway_api_url: document.getElementById("gwUrl").value,
+          gateway_account_sid: document.getElementById("gwSid").value,
+          gateway_auth_token: document.getElementById("gwToken").value,
+          is_active: document.getElementById("isActive").value === "1",
+          api_secret: document.getElementById("apiSecret").value
+        })
+      });
+      const out = await res.json();
+      alert(out.message || "সম্পন্ন!");
+      load();
+    }
+
+    apiInput.addEventListener("change", load);
+    load();
+  </script>
+</body>
+</html>
